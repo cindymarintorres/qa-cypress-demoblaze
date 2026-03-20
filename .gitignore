@@ -1,0 +1,19 @@
+# Dependencias
+node_modules/
+
+# Artefactos generados por Cypress al correr los tests
+cypress/videos/
+cypress/screenshots/
+cypress/reports/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Logs
+npm-debug.log*
+*.log

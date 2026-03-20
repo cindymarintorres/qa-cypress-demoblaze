@@ -1,0 +1,36 @@
+{
+  "compradores": [
+    {
+      "id": "C001",
+      "nombre": "Juan Perez",
+      "pais": "Ecuador",
+      "ciudad": "Guayaquil",
+      "tarjeta": "4111111111111111",
+      "mes": "12",
+      "anio": "2025"
+    },
+    {
+      "id": "C002",
+      "nombre": "Maria Lopez",
+      "pais": "Colombia",
+      "ciudad": "Bogota",
+      "tarjeta": "5500005555555559",
+      "mes": "06",
+      "anio": "2026"
+    },
+    {
+      "id": "C003",
+      "nombre": "Carlos Ruiz",
+      "pais": "Peru",
+      "ciudad": "Lima",
+      "tarjeta": "3714496353984312",
+      "mes": "03",
+      "anio": "2027"
+    }
+  ],
+  "productos": {
+    "primero":  "Samsung galaxy s6",
+    "segundo":  "Nokia lumia 1520",
+    "tercero":  "Nexus 6"
+  }
+}

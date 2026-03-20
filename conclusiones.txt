@@ -1,0 +1,168 @@
+==============================================================================
+  CONCLUSIONES – EJERCICIO E2E Y PRUEBAS DE API
+  Herramienta: Cypress v13.17.0 | Sitio: DemoBlaze.com
+==============================================================================
+
+══════════════════════════════════════════════════════════════════════════════
+  EJERCICIO 1 – PRUEBA E2E FUNCIONAL
+══════════════════════════════════════════════════════════════════════════════
+
+COBERTURA IMPLEMENTADA
+──────────────────────
+  • Scenario 1: Agregar dos productos al carrito y verificar que aparecen
+  • Scenario 2: Completar el formulario de compra con datos válidos
+  • Scenario 3: Verificar el carrito (productos + total)
+  • Scenario Outline (JSON): Flujo completo con 3 compradores distintos
+  • Scenario Outline (CSV):  Flujo parametrizado desde compradores.csv
+  • Smoke Test: Flujo completo integrado de extremo a extremo
+
+ARQUITECTURA IMPLEMENTADA
+──────────────────────────
+  Se adoptó un patrón de capas equivalente a Serenity BDD:
+  - Models:      Representan entidades de datos (Comprador.js)
+  - Page Objects: Encapsulan selectores e interacciones con la UI
+  - Tasks:       Orquestan múltiples Page Objects en flujos de alto nivel
+  - Fixtures:    Datos parametrizados externos (JSON y CSV)
+  Esta separación facilita el mantenimiento: si DemoBlaze cambia un selector,
+  solo se actualiza el Page Object, no todos los tests.
+
+HALLAZGOS OBSERVADOS DURANTE LA PRUEBA
+────────────────────────────────────────
+
+  1. CARGA DINÁMICA CON AJAX (consideración importante)
+     DemoBlaze carga sus productos mediante llamadas AJAX después del
+     renderizado inicial de la página. Esto es un reto común en E2E:
+     los elementos existen en el DOM pero sin datos aún.
+     Solución implementada: cy.wait() estratégicos.
+     Solución recomendada para producción: cy.intercept() para esperar
+     la respuesta de red específica antes de interactuar.
+
+  2. ALERT NATIVO DEL NAVEGADOR AL AGREGAR PRODUCTOS
+     El sitio usa window.alert() para confirmar "Product added", lo cual
+     es una práctica obsoleta en UX moderna. Cypress lo maneja con el
+     evento cy.on('window:alert'), pero el handler debe registrarse
+     ANTES del click que lo dispara, no después.
+
+  3. ESTADO COMPARTIDO DEL CARRITO
+     DemoBlaze persiste el carrito en sessionStorage del navegador. Sin
+     limpiar el estado entre tests, los productos se acumulan de runs
+     anteriores y generan falsos positivos (el carrito tiene más items
+     de los esperados). Se implementó clearAllSessionStorage() en
+     beforeEach para garantizar aislamiento entre escenarios.
+
+  4. AUSENCIA DE VALIDACIÓN EN EL FORMULARIO DE COMPRA
+     El formulario de "Place Order" acepta cualquier valor de tarjeta
+     (incluso "1234" o texto libre). Esto es esperado para un sitio de
+     demos, pero en producción sería un hallazgo de validación de datos.
+
+  5. SCENARIO OUTLINE CON CSV
+     La lectura de CSV en Cypress requiere parseo manual (cy.readFile +
+     split por líneas), ya que Cypress no tiene soporte nativo para CSV
+     como sí lo tiene Karate o Serenity. Se implementó un parser genérico
+     reutilizable.
+
+RESULTADOS DE EJECUCIÓN
+────────────────────────
+  Tests ejecutados:  6
+  Tests pasados:     6 ✓
+  Tests fallidos:    0
+  Duración total:    1 minuto 14 segundos
+  Video generado:    cypress/videos/compra_e2e.cy.js.mp4
+  Reporte generado:  cypress/reports/index.html
+
+RECOMENDACIONES
+────────────────
+  • Reemplazar cy.wait() estáticos por cy.intercept() con aliases para
+    mayor robustez y velocidad de ejecución.
+  • Integrar en un pipeline CI/CD (GitHub Actions, Jenkins) para ejecución
+    automática en cada push al repositorio.
+  • Agregar datos negativos: producto que no existe, carrito vacío al
+    intentar comprar, campos del formulario en blanco.
+
+══════════════════════════════════════════════════════════════════════════════
+  EJERCICIO 2 – PRUEBAS DE API REST
+══════════════════════════════════════════════════════════════════════════════
+
+COBERTURA IMPLEMENTADA
+──────────────────────
+  • TC-API-01: Signup de usuario nuevo → HTTP 200, sin errorMessage
+  • TC-API-02: Signup de usuario existente → HTTP 200, errorMessage presente
+  • TC-API-03: Login con credenciales correctas → HTTP 200, Auth_token presente
+  • TC-API-04: Login con credenciales incorrectas → HTTP 200, errorMessage
+  • Scenario Outline (CSV): los 4 casos parametrizados desde usuarios_api.csv
+
+HALLAZGOS DE LA API
+────────────────────
+
+  1. ANTI-PATRÓN REST: HTTP 200 PARA TODOS LOS CASOS (hallazgo crítico)
+     La API retorna siempre HTTP 200, incluso para errores como:
+       - Usuario duplicado en signup → debería ser 409 Conflict
+       - Credenciales inválidas en login → debería ser 401 Unauthorized
+     Esto obliga a los clientes a inspeccionar el body para saber si
+     la operación fue exitosa, lo que va contra el estándar HTTP/REST.
+     Impacto real: en producción esto dificulta el manejo de errores
+     en el frontend y en herramientas de monitoreo que usan el status
+     code para detectar fallas.
+
+  2. TOKEN COMO STRING PLANO (hallazgo medio)
+     El endpoint /login retorna el token como string primitivo:
+       "Auth_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+     La práctica estándar sería retornar JSON estructurado:
+       { "token": "eyJ...", "type": "Bearer", "expiresIn": 3600 }
+     Esto obliga al cliente a hacer parsing manual del string.
+
+  3. SIN RATE LIMITING OBSERVABLE
+     Se ejecutaron múltiples requests seguidos sin recibir bloqueos
+     (429 Too Many Requests). En producción, la ausencia de rate limiting
+     expone los endpoints a ataques de fuerza bruta.
+
+  4. PASSWORDS EN TEXTO PLANO EN EL PAYLOAD
+     El request envía la contraseña en texto claro en el body JSON.
+     Aunque la conexión usa HTTPS (encriptación en tránsito), no hay
+     evidencia de que el servidor almacene las contraseñas hasheadas.
+     En un entorno productivo esto sería un hallazgo de seguridad mayor.
+
+  5. CORS TOTALMENTE ABIERTO
+     La API incluye Access-Control-Allow-Origin: * en sus respuestas.
+     Aceptable para un sitio de demos; inaceptable en producción.
+
+  6. INCONSISTENCIA EN EL FORMATO DE RESPUESTA
+     - Signup exitoso → body: null
+     - Signup fallido → body: { errorMessage: "..." }
+     - Login exitoso  → body: "Auth_token: <string>"  (NO es JSON)
+     - Login fallido  → body: { errorMessage: "..." }
+     No hay un contrato de respuesta consistente entre endpoints.
+
+RESULTADOS DE EJECUCIÓN
+────────────────────────
+  Tests ejecutados:  6
+  Tests pasados:     6 ✓
+  Tests fallidos:    0
+  Duración total:    2 segundos
+  Video generado:    cypress/videos/api_demoblaze.cy.js.mp4
+  Reporte generado:  cypress/reports/index.html
+
+RECOMENDACIONES
+────────────────
+  • Implementar códigos HTTP semánticos: 409 para duplicados, 401 para
+    credenciales inválidas, 400 para datos faltantes.
+  • Estandarizar el formato de respuesta en JSON para todos los endpoints.
+  • Documentar con OpenAPI/Swagger para contratos claros de API.
+  • Implementar rate limiting (máx. 5 intentos por minuto por IP).
+
+══════════════════════════════════════════════════════════════════════════════
+  CONCLUSIÓN GENERAL
+══════════════════════════════════════════════════════════════════════════════
+
+Cypress se mostró como una herramienta versátil para cubrir tanto pruebas
+E2E del navegador como pruebas de API en un único proyecto, con una curva
+de aprendizaje accesible para desarrolladores con conocimiento de JavaScript.
+
+La adopción del patrón Models → Page Objects → Tasks garantiza que el
+proyecto sea mantenible a largo plazo: los cambios en la UI solo impactan
+los Page Objects, y los cambios en los flujos de negocio solo impactan los
+Tasks, sin necesidad de tocar los tests.
+
+Los Scenario Outline con datos externos (JSON y CSV) permiten ampliar la
+cobertura de pruebas simplemente agregando filas a los archivos de fixtures,
+sin modificar el código de los tests.

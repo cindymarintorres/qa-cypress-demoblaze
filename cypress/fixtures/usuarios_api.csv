@@ -1,0 +1,5 @@
+caso,username,password,endpoint,resultado_esperado
+nuevo_usuario,testuser_auto_001,Pass123!,signup,registro_exitoso
+usuario_existente,admin,Pass123!,signup,usuario_ya_existe
+login_correcto,testuser_auto_001,Pass123!,login,token_recibido
+login_incorrecto,usuario_fantasma_xyz,wrongpass,login,usuario_no_existe
